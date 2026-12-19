@@ -1,0 +1,43 @@
+universe:
+  - SPY   # US Large Cap Equity
+  - QQQ   # US Tech / Growth
+  - IWM   # US Small Cap
+  - TLT   # Long-Term US Treasuries
+  - HYG   # High-Yield Corporate Bonds
+  - GLD   # Gold
+  - USO   # Crude Oil
+  - UUP   # US Dollar Index
+  - XLF   # Financials
+  - XLK   # Technology
+  - XLE   # Energy
+  - XLV   # Healthcare
+  - SMH   # VanEck Semiconductor ETF  (pure play AI/chip cycle exposure)
+  - ITA   # iShares U.S. Aerospace & Defense ETF (geopoltical shock test)
+  - XBI   # State Street SPDR S&P Biotech ETF (high-beta shifting Biotech)
+
+
+risk_free_ticker: "^IRX"
+start_date: "2018-01-01"
+end_date: "2026-12-18"
+
+horizon_days: 5
+embargo_days: 5
+default_train_window: 504
+rolling_windows: [63, 126, 252, 504]   # Set to 1Q, 2Q, 1Y, 2Y
+test_window_days: 63
+tx_cost_bps: [0, 1, 2, 5, 10, 15]
+
+sector_buckets:
+  macro_rates: ["XLF", "TLT", "HYG", "UUP"]
+  commodities_energy: ["XLE", "USO", "GLD"]
+  broad_growth_eq: ["SPY", "QQQ", "IWM", "XLK", "XLV"]
+  recent_trade_sector: ["SMH", "ITA", "XBI"]
+
+# Real-world stress tests (start/end inclusive)
+event_windows:
+  covid_shock_2020:         ["2020-02-19", "2020-06-30"]
+  rate_hike_flip_2022:      ["2022-01-03", "2022-12-30"]
+  yen_carry_unwind_2024:    ["2024-07-31", "2024-08-30"]
+  tariff_whiplash_2025:     ["2025-04-01", "2025-05-15"]
+  iran_oil_shock_2026:      ["2026-02-27", "2026-05-15"]
+  ai_selloff_fed_hike_2026: ["2026-10-06", "2026-12-18"]
