@@ -26,6 +26,13 @@ default_train_window: 504
 rolling_windows: [63, 126, 252, 504]   # Set to 1Q, 2Q, 1Y, 2Y
 test_window_days: 63
 tx_cost_bps: [0, 1, 2, 5, 10, 15]
+refit_cadences: [5, 21, 63]            # Weekly, monthly, quarterly
+
+vol_overlay:
+  enabled_options: [false, true]       # Gives raw vs. vol-scaled directly
+  lookback_days: 10                    # Matches vol_10d shock responsiveness
+  target_vol_annual: 0.10              # 10% annualized target portfolio vol
+  max_leverage: 2.0                    # Caps position shocks in quiet markets
 
 sector_buckets:
   macro_rates: ["XLF", "TLT", "HYG", "UUP"]
