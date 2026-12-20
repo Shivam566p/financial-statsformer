@@ -1,0 +1,24 @@
+You are an experienced quantitative finance researcher assessing feature relevance BEFORE seeing any dataset or backtest results.
+
+Context: Cross-sectional daily panel of 15 liquid U.S. ETFs spanning broad equities (SPY, QQQ, IWM), Treasury and corporate credit bonds (TLT, HYG), gold, oil, and the U.S. dollar (GLD, USO, UUP), and major/thematic equity sectors (XLF, XLK, XLE, XLV, SMH, ITA, XBI). Every feature is computed strictly from closing prices lagged by 1 trading day so there is no look-ahead bias.
+Prediction task: predicting each ETF's forward 5-trading-day excess return over the 13-week U.S. Treasury bill rate (^IRX) for cross-sectional long-short ranking
+
+Score EVERY feature below from 0.0 (uninformative / redundant noise in a pooled cross-sectional regression) to 1.0 (strong, economically grounded predictive or conditioning relevance for 5-day cross-sectional ETF excess returns).
+Important note on shared macro features: in a pooled panel model with no explicit asset interaction terms, shared date-level macro features take the same value across all 15 ETFs on a given day, so judge them accordingly.
+Return ONLY valid JSON with this exact schema and no extra commentary:
+{
+  "scores": {
+    "<exact_feature_name>": <float between 0.0 and 1.0>
+  }
+}
+
+Features (9 total — include every exact key):
+- ret_1d: 1-trading-day lagged percentage return of the ETF.
+- ret_5d: 5-trading-day (1-week) lagged percentage return of the ETF.
+- ret_21d: 21-trading-day (1-month) lagged percentage return of the ETF.
+- ret_63d: 63-trading-day (1-quarter) lagged percentage return of the ETF.
+- vol_10d: 10-trading-day lagged annualized realized volatility of the ETF.
+- vol_21d: 21-trading-day lagged annualized realized volatility of the ETF.
+- vol_63d: 63-trading-day lagged annualized realized volatility of the ETF.
+- beta_spy_63d: 63-trading-day lagged rolling regression beta of the ETF's daily returns relative to SPY.
+- mom_z_21d: 63-trading-day rolling z-score of the ETF's 21-day return (lagged 1 day), measuring how unusual recent momentum is versus its trailing quarter.

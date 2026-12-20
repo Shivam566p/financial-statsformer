@@ -1,0 +1,14 @@
+# Secrets & local env snapshots
+.env
+requirements_phase2_lock.txt
+
+# Python & pytest caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local market data & large OOS parquet matrices
+# (keeps data/priors_cache/ and results/*.csv tracked)
+data/*.parquet
+results/*.parquet

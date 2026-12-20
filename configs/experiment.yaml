@@ -48,3 +48,13 @@ event_windows:
   tariff_whiplash_2025:     ["2025-04-01", "2025-05-15"]
   iran_oil_shock_2026:      ["2026-02-27", "2026-05-15"]
   ai_selloff_fed_hike_2026: ["2026-10-06", "2026-12-18"]
+
+statsformer:
+  temperatures: [0.0, 0.5, 1.0, 2.0]   # 0.0 is always the uniform prior-free base model
+  epsilon: 0.05                        # Prevents 0.0 LLM scores from crushing other weights at temp=2.0
+  inner_folds: 5                       # Expanding purged chronological folds inside each train window
+  meta_mode: "nonneg_simplex"          # "nonneg_simplex" (w>=0, sum w=1) or "nnls" (w>=0)
+  base_learners: ["weighted_lasso", "weighted_ridge"]
+  priors_dir: "data/priors_cache"
+  tasks_dir: "configs/tasks"
+  prior_mode: "real"                   # Ablations: "real", "uniform", "shuffled", "inverted"
