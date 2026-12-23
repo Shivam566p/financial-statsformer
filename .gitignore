@@ -1,6 +1,5 @@
 # Secrets & local env snapshots
 .env
-requirements_phase2_lock.txt
 
 # Python & pytest caches
 __pycache__/

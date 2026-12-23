@@ -218,7 +218,7 @@ def generate_prior_via_api(
         client = OpenAI(api_key=api_key)
     elif provider == "openrouter":
         api_key = os.getenv("OPENROUTER_API_KEY")
-        client = OpenAI(api_key=api_key, base_url="[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)")
+        client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
     else:
         raise ValueError("provider must be 'openai' or 'openrouter'.")
 
