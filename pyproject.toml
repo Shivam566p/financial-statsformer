@@ -9,7 +9,6 @@ description = "Stress test of Statsformer-style LLM feature priors on non-statio
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11,<3.12"
-# exact versions: requirements-lock.txt
 dependencies = [
     "numpy>=2.3",
     "pandas>=2.2,<3",
@@ -42,5 +41,4 @@ target-version = "py311"
 extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
-# pinned so newer ruff defaults don't change CI
 select = ["E4", "E7", "E9", "F"]

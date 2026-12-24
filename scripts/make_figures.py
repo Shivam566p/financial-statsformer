@@ -1,7 +1,4 @@
-"""Make the README figures and copy summary tables from the final Phase 4.2 run.
-
-    python -m scripts.make_figures --results ../phase42_results_final
-"""
+"""Usage: python -m scripts.make_figures --results ../phase42_results_final"""
 
 import argparse
 import json

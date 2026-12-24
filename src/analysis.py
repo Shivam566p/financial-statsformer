@@ -431,8 +431,8 @@ def run_phase4_analysis(config_path: str = "configs/experiment.yaml", quick: boo
     if w_path.exists():
         w_diag = analyze_weights(w_path, event_windows)
         if w_diag.empty:
-            warnings.warn(f"no weight columns in {w_path}, skipping phase4_weight_diagnostics.csv",
-                          RuntimeWarning, stacklevel=2)
+            warnings.warn(f"{w_path} has no '__t' weight columns; skipping phase4_weight_diagnostics.csv. "
+                          "Use experiments/phase41 for saved stacking weights.", RuntimeWarning, stacklevel=2)
         else:
             w_diag.to_csv(results_dir / "phase4_weight_diagnostics.csv", index=False)
 

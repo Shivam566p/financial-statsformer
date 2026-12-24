@@ -1,5 +1,3 @@
-"""Look-ahead tests for src.features."""
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,7 +25,6 @@ def test_features_ignore_current_and_future_prices(high_dim, cut):
     prices = _prices()
     base = _by_date(build_features(prices, UNIVERSE, high_dim=high_dim))
     shocked = prices.copy()
-    # change prices from `cut` onward; features up to `cut` must not change
     rng = np.random.default_rng(1)
     shocked.iloc[cut:] *= rng.uniform(0.5, 1.5, size=shocked.iloc[cut:].shape)
     moved = _by_date(build_features(shocked, UNIVERSE, high_dim=high_dim))
@@ -36,7 +33,6 @@ def test_features_ignore_current_and_future_prices(high_dim, cut):
     after = moved.loc[moved.index.get_level_values("date") <= t]
     assert len(before) > 0
     pd.testing.assert_frame_equal(before, after, check_exact=True)
-    # sanity check: later features do change
     later = base.index.get_level_values("date") > t
     assert not np.allclose(base.loc[later].to_numpy(), moved.loc[later].to_numpy())
 

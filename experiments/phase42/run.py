@@ -19,7 +19,6 @@ from .models import (PLANTED_PRIOR, PLANTED_SEED, RIDGE_GRID, SCREEN_SIZE, block
                      block_shuffled, coefficient_metrics, coordinates, divisor, planted_feature,
                      screened, shared_columns, stacked, with_redundancy)
 
-# planted correlations (percent)
 PLANTED_STRENGTHS = (3, 10)
 
 FEATURE_SETS = ("core_9", "high_dim_51")
@@ -48,7 +47,6 @@ def jobs(shuffles, fast, lightgbm):
         yield "high_dim_51", "screen", "ridge", mode, -1, 63, 504
     for seed in range(shuffles):
         yield "high_dim_51", "screen", "ridge", "random", seed, 63, 504
-    # positive control; seed slot = planted correlation in percent
     for strength in PLANTED_STRENGTHS:
         for mode in ("real", "uniform", "misled"):
             yield "high_dim_51", "planted", "ridge", mode, strength, 63, 504
@@ -102,7 +100,6 @@ def job(args):
         cfg, px = inputs(prices)
         dates, x, y, names, score_map = panel(cfg, px, features)
         if target_kind == "demeaned":
-            # cross-sectional target
             y = y - y.mean(axis=1, keepdims=True)
         elif target_kind != "raw":
             raise ValueError(f"Unknown target {target_kind}")
@@ -144,9 +141,6 @@ def job(args):
                 indices = np.arange(x.shape[-1])
                 if experiment == "screen":
                     prepared, indices = screened(train, target, test, gap, mode, real, seed)
-                    # Fold-local feature identities can differ from the outer
-                    # selection. Ordinary Ridge gives each screened column the
-                    # same penalty in both inner tuning and the outer fit.
                     div = np.ones(len(indices))
                 else:
                     prepared = prepare(train, target, test, gap)
@@ -169,7 +163,6 @@ def job(args):
         frame = pd.DataFrame(prediction, index=dates[first:], columns=sorted(cfg["universe"]))
         daily = realized(targets(frame), px, cfg["horizon_days"], complete=True)
         if target_kind == "demeaned":
-            # the portfolio is dollar-neutral, so ignore the daily level
             prediction = prediction - prediction.mean(axis=1, keepdims=True)
         metrics = pd.DataFrame(dict(daily_mse=np.mean((prediction-truth)**2, axis=1),
                                     rank_ic=ic(prediction, truth)), index=frame.index)

@@ -1,5 +1,3 @@
-"""Tests for src.statsformer_ts and src.models."""
-
 import numpy as np
 import pandas as pd
 import pytest

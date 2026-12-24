@@ -1,5 +1,3 @@
-"""Tests for experiments.phase41.portfolio."""
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -36,13 +34,14 @@ def test_costs_reduce_net_returns_in_proportion_to_turnover(complete):
     drag = daily.gross - daily.net
     np.testing.assert_allclose(drag, 0.0005 * daily.turnover, atol=1e-15)
     assert (daily.turnover >= 0).all() and daily.turnover.sum() > 0
+    np.testing.assert_allclose(2 * drag, daily.gross - (daily.gross - 0.0010 * daily.turnover), atol=1e-15)
 
 
 @pytest.mark.parametrize("complete", [False, True])
 def test_flat_forecasts_hold_nothing_and_earn_zero(complete):
     px = _market()
     scores = _scores(px)
-    scores.loc[:] = 0.3  # identical forecast for every asset on every date
+    scores.loc[:] = 0.3
     daily = realized(targets(scores), px, 5, complete=complete)
     assert (daily[["gross", "net", "turnover", "gross_exposure"]] == 0).all().all()
 
@@ -50,7 +49,6 @@ def test_flat_forecasts_hold_nothing_and_earn_zero(complete):
 def test_complete_accounting_opens_and_closes_the_book():
     px = _market()
     daily = realized(targets(_scores(px)), px, 5, complete=True)
-    # opening trade is one 1/5 slice; last row closes the book
     assert daily.turnover.iloc[0] == pytest.approx(0.2)
     assert daily.gross_exposure.iloc[-1] > 0
     assert len(daily) == 20 - 1 + 5
@@ -60,5 +58,5 @@ def test_sharpe_and_drawdown_on_a_known_series():
     r = np.array([0.01, -0.01, 0.02, 0.0])
     expected = np.sqrt(252) * 0.005 / np.sqrt(5e-4 / 3)
     assert sharpe(r) == pytest.approx(expected)
-    assert np.isnan(sharpe(np.zeros(10)))
+    assert sharpe(np.zeros(10)) != sharpe(np.zeros(10))
     assert drawdown([0.10, -0.50, 0.20]) == pytest.approx(-0.5)

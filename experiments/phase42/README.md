@@ -10,7 +10,7 @@ python -B -m experiments.phase42.run --out ../phase42_results_final --workers 6 
 
 The matched LightGBM fit uses the same outer dates and 504-session training windows, a ten-session label gap, and three purged inner MSE validation folds to choose tree size and count. Its forecasts go through the same portfolio and 5 bps cost code. Use `--require-lightgbm` to fail early if LightGBM is unavailable. Without the flag, the runner reports whether a fresh LightGBM fit was included. For controlled wall-clock comparisons, use `--workers 1`. All learners use one computational thread per job. Timing covers preparation, tuning, and final fitting, followed by a separate prediction time. Import time and any one-time LLM prior generation cost are outside these measurements.
 
-> **Note:** This package moved from `phase42/` to `experiments/phase42/` after the final run. `PREREGISTRATION.md` and the final run's manifest keep the original paths and commands (`python -B -m phase42.run`). To verify the final run against its manifest, check out the `phase42-final` tag, which holds the exact code that produced it.
+> **Layout note.** This package moved from `phase42/` to `experiments/phase42/` after the final run. `PREREGISTRATION.md` and the final run's manifest keep the original paths and commands (`python -B -m phase42.run`). To verify the final run against its manifest, check out the `phase42-final` tag, which holds the exact code that produced it.
 
 ## Control revisions after the first complete run
 

@@ -14,7 +14,7 @@ Supporting questions: performance after costs against Ridge, Elastic Net and Lig
 
 ## Results
 
-**Short version:** the LLM feature priors did not help. Neither preregistered hypothesis was supported. The positive control passed: when a prior really was informative, the same pipeline showed a large, significant gain. So the null result is about the priors, not low power.
+**Bottom line: the LLM feature priors gave no measurable benefit, and the test was able to detect one.** Neither preregistered hypothesis was supported. The positive control passed: when a prior really was informative, the same pipeline showed a large, significant gain. The null result therefore reflects the priors, not a lack of statistical power.
 
 The final run followed the analysis plan in [`experiments/phase42/PREREGISTRATION.md`](experiments/phase42/PREREGISTRATION.md). The plan was committed and pushed (`a5bc192`) before the run started. All 296 jobs completed, with code and input fingerprints recorded in the run manifest ([`results/phase42_final/manifest.json`](results/phase42_final/manifest.json)). Out-of-sample decisions run from May 2020 to December 2026, about 1,650 trading days.
 
@@ -88,10 +88,10 @@ financial-statsformer/
 │   └── priors_cache/          cached LLM priors, prompts and provenance sidecars (*.meta.json)
 ├── experiments/
 │   ├── phase41/               repaired benchmark: purged date splits, training-only scaling, full trading accounting
-│   └── phase42/               final experiments, preregistration, forward-test protocol
+│   └── phase42/               final experiments, preregistration, forward-test protocol   <- current
 ├── figures/                   README charts (scripts/make_figures.py)
 ├── results/
-│   ├── phase42_final/         summary tables from the preregistered final run
+│   ├── phase42_final/         summary tables from the preregistered final run   <- current
 │   └── *.csv                  superseded outputs of the original pipeline
 ├── scripts/                   original benchmark runner and the figure script
 ├── src/                       features, priors and the original Phase 2-4 pipeline

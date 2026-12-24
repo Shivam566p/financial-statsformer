@@ -16,7 +16,6 @@ def fetch_market_data(cfg: dict, cache_path: str = "data/prices.parquet") -> pd.
         if not cached.empty and set(tickers).issubset(cached.columns):
             return cached
 
-    # lazy import so tests don't need yfinance
     import yfinance as yf
 
     raw = yf.download(

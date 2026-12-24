@@ -1,5 +1,3 @@
-"""Smoke test for a small sweep in src.sweeps."""
-
 import numpy as np
 import pandas as pd
 
@@ -28,7 +26,6 @@ def test_minimal_sweep_writes_non_empty_artifacts(tmp_path):
                                               train_window_days=60, test_window_days=20,
                                               purge_days=5, embargo_days=5)
     assert len(preds) > 0 and np.isfinite(preds.y_pred).all()
-    # weights used to be dropped from the fold records
     weight_df = pd.DataFrame(weights)
     weight_cols = [c for c in weight_df.columns if "__t" in c]
     assert len(weight_cols) == 4

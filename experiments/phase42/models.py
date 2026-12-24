@@ -6,10 +6,8 @@ import numpy as np
 
 from experiments.phase41.models import FeaturePriorTS, meta, path, prepare, scale, splits
 
-# 1e5 was too small to shrink Ridge toward the null forecast; extend to 1e7.
 PHASE41_RIDGE_GRID = np.logspace(5, -1, 13)
 RIDGE_GRID = np.logspace(7, -1, 17)
-# same short-sample fallback as phase41
 RIDGE_FALLBACK = 100.
 
 
@@ -20,10 +18,6 @@ def penalty_grid(family, ridge_grid=RIDGE_GRID):
 
 
 def tuned(family, prepared, div, ridge_grid=RIDGE_GRID):
-    """phase41 tuned() with a configurable Ridge grid.
-
-    grid_edge: +1 if the largest penalty was picked, -1 if the smallest, else 0.
-    """
     full, parts = prepared
     grid = penalty_grid(family, ridge_grid)
     ratios = [.1, .5, .9] if family == "elasticnet" else [1.]
@@ -52,15 +46,10 @@ def tuned(family, prepared, div, ridge_grid=RIDGE_GRID):
 
 
 def shared_columns(x):
-    """Columns that are identical across assets on every date (macro features)."""
     return np.ptp(x, axis=1).max(axis=0) == 0
 
 
 def block_shuffled(score_map, names, seed, shared):
-    """Shuffle prior scores separately within the per-asset and shared blocks.
-
-    With no shared columns this matches phase41.data.prior(..., "shuffled", seed).
-    """
     keys = list(score_map)
     shared_names = {n for n, s in zip(names, shared) if s}
     if set(keys) != set(names):
@@ -76,7 +65,6 @@ def block_shuffled(score_map, names, seed, shared):
 
 
 def block_inverted(score_map, names, shared):
-    """Invert prior scores separately within the per-asset and shared blocks."""
     if set(score_map) != set(names):
         raise ValueError("Prior keys differ from feature names")
     vals = np.array([score_map[c] for c in names], dtype=float)
@@ -87,16 +75,11 @@ def block_inverted(score_map, names, shared):
     return vals
 
 
-# positive control
 PLANTED_PRIOR = {"real": .9, "misled": 0.}
 PLANTED_SEED = 2027
 
 
 def planted_feature(y, rho, seed=PLANTED_SEED):
-    """Noisy copy of the cross-sectional target with correlation rho.
-
-    Uses the row's own future label on purpose (it's a positive control, not a feature).
-    """
     s = y - y.mean(axis=1, keepdims=True)
     s = s / s.std(axis=1, keepdims=True)
     noise = np.random.default_rng(seed).standard_normal(y.shape)
@@ -123,7 +106,6 @@ def coordinates(family, prepared, div, ridge_grid=RIDGE_GRID):
                             predict_seconds=perf_counter() - started)
 
 
-# screens pick from the 15 per-asset features only
 SCREEN_SIZE = 8
 
 

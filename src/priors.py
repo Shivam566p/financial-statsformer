@@ -191,13 +191,12 @@ def load_prior_vector(
 
 
 def text_sha256(path: str | Path) -> str:
-    """SHA-256 with CRLF -> LF, so the hash is the same on Windows and Linux checkouts."""
+    """SHA-256 with CRLF normalized to LF."""
     data = Path(path).read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(data).hexdigest()
 
 
 def metadata_path(prior_path: str | Path) -> Path:
-    """core_9.json -> core_9.meta.json"""
     path = Path(prior_path)
     return path.with_name(f"{path.stem}.meta.json")
 
@@ -212,7 +211,6 @@ def write_prior_metadata(
     notes: str = "",
     **extra,
 ) -> Path:
-    """Write <name>.meta.json next to a cached prior."""
     prior_path, prompt_path = Path(prior_path), Path(prompt_path)
     record = {
         "prior_file": prior_path.name,
@@ -300,7 +298,6 @@ def generate_prior_via_api(
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(record, f, indent=2)
-    # keep the prompt and metadata next to the cached scores
     prompt_path = out_path.with_name(f"prompt_{task_name}.txt")
     prompt_path.write_text(prompt, encoding="utf-8")
     write_prior_metadata(out_path, prompt_path, model_id=model, temperature=0.0,
