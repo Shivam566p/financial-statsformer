@@ -11,3 +11,6 @@ __pycache__/
 # (keeps data/priors_cache/ and results/*.csv tracked)
 data/*.parquet
 results/*.parquet
+
+# Phase 4 raw per-run artifacts (regenerable)
+results/phase4/artifacts/

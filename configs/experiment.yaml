@@ -58,3 +58,24 @@ statsformer:
   priors_dir: "data/priors_cache"
   tasks_dir: "configs/tasks"
   prior_mode: "real"                   # Ablations: "real", "uniform", "shuffled", "inverted"
+
+phase4:
+  prior_modes: ["real", "uniform", "shuffled", "inverted"]
+  shuffle_seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  cost_bps_grid: [0, 1, 2, 5, 10, 15, 25]
+  turnover_cost_scale: 1.0 
+  window_sweep_days: [63, 126, 252, 504] 
+  primary_vol_overlay: false
+  nw_maxlags: 5
+  nw_sensitivity_maxlags: 10
+  bootstrap_block_len: 10
+  bootstrap_draws: 2000
+  bootstrap_seed: 42
+  descriptive_max_days: 120 
+  event_windows:
+    covid_shock_2020: ["2020-02-19", "2020-06-30"] 
+    rate_hike_flip_2022: ["2022-01-03", "2022-12-30"]
+    yen_carry_unwind_2024: ["2024-07-31", "2024-08-30"]
+    tariff_whiplash_2025: ["2025-04-01", "2025-05-15"]
+    iran_oil_shock_2026: ["2026-02-27", "2026-05-15"]
+    ai_selloff_fed_hike_2026: ["2026-10-06", "2026-12-18"]
