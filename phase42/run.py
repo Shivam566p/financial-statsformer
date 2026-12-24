@@ -15,8 +15,12 @@ from threadpoolctl import threadpool_limits
 from phase41.data import digest, inputs, panel, prior
 from phase41.models import prepare
 from phase41.portfolio import targets, realized, ic
-from .models import (RIDGE_GRID, block_shuffled, coefficient_metrics, coordinates, divisor,
+from .models import (PLANTED_PRIOR, PLANTED_SEED, RIDGE_GRID, SCREEN_SIZE, block_inverted,
+                     block_shuffled, coefficient_metrics, coordinates, divisor, planted_feature,
                      screened, shared_columns, stacked, with_redundancy)
+
+# Positive-control correlations between the planted feature and the target, in percent.
+PLANTED_STRENGTHS = (3, 10)
 
 FEATURE_SETS = ("core_9", "high_dim_51")
 
@@ -42,8 +46,14 @@ def jobs(shuffles, fast, lightgbm):
         yield "high_dim_51", "redundant", "ridge", mode, -1, 63, 504
     for mode in ("llm", "correlation"):
         yield "high_dim_51", "screen", "ridge", mode, -1, 63, 504
-    for seed in range(10):
+    for seed in range(shuffles):
         yield "high_dim_51", "screen", "ridge", "random", seed, 63, 504
+    # Positive control. The seed slot holds the planted correlation in percent.
+    for strength in PLANTED_STRENGTHS:
+        for mode in ("real", "uniform", "misled"):
+            yield "high_dim_51", "planted", "ridge", mode, strength, 63, 504
+        for mode in ("real", "uniform"):
+            yield "high_dim_51", "planted", "stack", mode, strength, 63, 504
 
 
 def lightgbm_fit(x, y, v, gap, feature_names):
@@ -84,20 +94,37 @@ def lightgbm_fit(x, y, v, gap, feature_names):
 
 
 def job(args):
-    out, prices, spec = args
+    out, prices, spec, *rest = args
+    target_kind = rest[0] if rest else "raw"
     features, experiment, family, mode, seed, step, window = spec
     name = "_".join(map(str, spec))
     with threadpool_limits(limits=1):
         cfg, px = inputs(prices)
         dates, x, y, names, score_map = panel(cfg, px, features)
+        if target_kind == "demeaned":
+            # Train and score against each date's cross-sectional deviation.
+            # Ranks, IC and realized P&L are unchanged by this shift.
+            y = y - y.mean(axis=1, keepdims=True)
+        elif target_kind != "raw":
+            raise ValueError(f"Unknown target {target_kind}")
         gap = cfg["horizon_days"] + cfg["embargo_days"]
         first = cfg["default_train_window"] + gap
         real = prior(score_map, names, "real", -1)
-        if experiment == "screen":
+        if experiment == "planted":
+            x = np.concatenate([x, planted_feature(y, seed / 100)[..., None]], axis=-1)
+            names = names + ["planted_signal"]
+            if mode == "uniform":
+                scores = np.ones(len(names))
+            else:
+                scores = np.r_[real, PLANTED_PRIOR[mode]]
+            real = np.r_[real, PLANTED_PRIOR["real"]]
+        elif experiment == "screen":
             scores = None
         elif mode == "shuffled":
             # Permute within per-ETF and shared macro blocks separately.
             scores = block_shuffled(score_map, names, seed, shared_columns(x))
+        elif mode == "inverted":
+            scores = block_inverted(score_map, names, shared_columns(x))
         else:
             scores = prior(score_map, names, mode, seed)
         if experiment == "redundant":
@@ -111,8 +138,8 @@ def job(args):
             train, target = x[end-window:end], y[end-window:end]
             test = x[start:start+step]
             started = perf_counter()
-            if experiment in ("stack", "no_safeguard"):
-                pred, coef, info = stacked(train, target, test, scores, cfg, experiment == "stack")
+            if family == "stack":
+                pred, coef, info = stacked(train, target, test, scores, cfg, experiment != "no_safeguard")
             elif family == "lightgbm":
                 pred, coef, info = lightgbm_fit(train, target, test, gap, names)
             else:
@@ -143,6 +170,10 @@ def job(args):
             raise ValueError(f"Incomplete predictions: {name}")
         frame = pd.DataFrame(prediction, index=dates[first:], columns=sorted(cfg["universe"]))
         daily = realized(targets(frame), px, cfg["horizon_days"], complete=True)
+        if target_kind == "demeaned":
+            # Score the cross-sectional part only. A common daily level in the
+            # forecast never reaches the dollar-neutral portfolio.
+            prediction = prediction - prediction.mean(axis=1, keepdims=True)
         metrics = pd.DataFrame(dict(daily_mse=np.mean((prediction-truth)**2, axis=1),
                                     rank_ic=ic(prediction, truth)), index=frame.index)
         for label, data in (("forecast", frame), ("daily", daily), ("loss", metrics), ("folds", pd.DataFrame(logs))):
@@ -162,7 +193,7 @@ def run(args):
     for spec in schedule:
         (args.out / "_".join(map(str, spec))).mkdir()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for name in pool.map(job, [(args.out, args.prices, spec) for spec in schedule]):
+        for name in pool.map(job, [(args.out, args.prices, spec, args.target) for spec in schedule]):
             print(name, flush=True)
     from .summarize import summarize
     summarize(args.out, schedule)
@@ -173,6 +204,10 @@ def run(args):
                 lightgbm_version=version("lightgbm") if lightgbm else None,
                 screening_penalty="uniform", shuffles=args.shuffles,
                 shuffle_scope="within per-ETF and shared-macro blocks",
+                inverted_scope="within per-ETF and shared-macro blocks",
+                target=args.target, screen_size=SCREEN_SIZE, screen_pool="per-ETF features",
+                planted_strengths=[s / 100 for s in PLANTED_STRENGTHS], planted_prior=PLANTED_PRIOR,
+                planted_seed=PLANTED_SEED,
                 ridge_grid=[float(a) for a in RIDGE_GRID],
                 fast_refit=not args.skip_fast, jobs=len(schedule), workers=args.workers,
                 inputs={str(path): digest(path) for path in files})
@@ -186,6 +221,9 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--shuffles", type=int, default=49)
     parser.add_argument("--skip-fast", action="store_true")
+    parser.add_argument("--target", choices=["demeaned", "raw"], required=True,
+                        help="demeaned (preregistered primary) trains on each date's cross-sectional "
+                             "deviation; raw reproduces the earlier runs.")
     parser.add_argument("--require-lightgbm", action="store_true",
                         help="Fail before starting if the fresh LightGBM baseline cannot run.")
     run(parser.parse_args())

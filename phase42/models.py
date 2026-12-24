@@ -86,6 +86,40 @@ def block_shuffled(score_map, names, seed, shared):
     return np.array([mapping[c] for c in names])
 
 
+def block_inverted(score_map, names, shared):
+    """Reverse prior scores within the per-asset block and within the shared block.
+
+    Global inversion mainly moves the 0.0 macro scores onto per-asset features.
+    Without shared columns this equals phase41.data.prior(..., "inverted", -1).
+    """
+    if set(score_map) != set(names):
+        raise ValueError("Prior keys differ from feature names")
+    vals = np.array([score_map[c] for c in names], dtype=float)
+    for block in (False, True):
+        mask = np.asarray(shared) == block
+        if mask.any():
+            vals[mask] = vals[mask].min() + vals[mask].max() - vals[mask]
+    return vals
+
+
+# Positive control: a synthetic feature with a known, weak cross-sectional signal.
+PLANTED_PRIOR = {"real": .9, "misled": 0.}
+PLANTED_SEED = 2027
+
+
+def planted_feature(y, rho, seed=PLANTED_SEED):
+    """Noisy copy of the standardized cross-sectional target with correlation rho.
+
+    This deliberately uses each row's own future label. It is an oracle used only
+    to check that the pipeline can detect and exploit a known signal, and that a
+    correct prior helps relative to a uniform or misleading one.
+    """
+    s = y - y.mean(axis=1, keepdims=True)
+    s = s / s.std(axis=1, keepdims=True)
+    noise = np.random.default_rng(seed).standard_normal(y.shape)
+    return rho * s + np.sqrt(1 - rho**2) * noise
+
+
 def divisor(family, scores, temperature, epsilon):
     if np.ptp(scores) == 0:
         return np.ones(len(scores))
@@ -106,7 +140,16 @@ def coordinates(family, prepared, div, ridge_grid=RIDGE_GRID):
                             predict_seconds=perf_counter() - started)
 
 
+# Every screen keeps 8 features chosen from the per-asset block only. The 15
+# per-asset features are the only ones that can change the cross-sectional
+# ranking, and a budget of 15 would make every random screen identical.
+SCREEN_SIZE = 8
+
+
 def selected_features(x, y, rule, scores, seed, size):
+    pool = ~shared_columns(x)
+    if size > pool.sum():
+        raise ValueError("Screen budget exceeds the per-asset feature pool")
     if rule == "llm":
         ranks = scores
     elif rule == "random":
@@ -119,10 +162,11 @@ def selected_features(x, y, rule, scores, seed, size):
         ranks = np.divide(abs(x.T @ y), norm, out=np.zeros(len(norm)), where=norm > 0)
     else:
         raise ValueError(f"Unknown selection rule {rule}")
+    ranks = np.where(pool, ranks, -np.inf)
     return np.sort(np.argsort(-ranks, kind="stable")[:size])
 
 
-def screened(x, y, v, gap, rule, scores, seed, size=15):
+def screened(x, y, v, gap, rule, scores, seed, size=SCREEN_SIZE):
     chosen = selected_features(x, y, rule, scores, seed, size)
     samples = []
     for stop, start, end in splits(len(x), 3, gap):
