@@ -16,7 +16,7 @@ Supporting questions: performance after costs against Ridge, Elastic Net and Lig
 
 **Bottom line: the LLM feature priors gave no measurable benefit, and the test was able to detect one.** Neither preregistered hypothesis was supported. The positive control passed: when a prior really was informative, the same pipeline showed a large, significant gain. The null result therefore reflects the priors, not a lack of statistical power.
 
-The final run followed the analysis plan in [`experiments/phase42/PREREGISTRATION.md`](experiments/phase42/PREREGISTRATION.md). The plan was committed and pushed (`a5bc192`) before the run started. All 296 jobs completed, with code and input fingerprints recorded in the run manifest ([`results/phase42_final/manifest.json`](results/phase42_final/manifest.json)). Out-of-sample decisions run from May 2020 to December 2026, about 1,650 trading days.
+The final run followed the analysis plan in [`experiments/phase42/PREREGISTRATION.md`](experiments/phase42/PREREGISTRATION.md). The plan was committed and pushed (`31f7048`) before the run started. All 296 jobs completed, with code and input fingerprints recorded in the run manifest ([`results/phase42_final/manifest.json`](results/phase42_final/manifest.json)). Out-of-sample decisions run from May 2020 to December 2026, about 1,650 trading days.
 
 ### Preregistered tests
 
@@ -105,7 +105,7 @@ financial-statsformer/
 
 **Verifying the final run.** `phase41/` and `phase42/` moved under `experiments/` after the final run. The preregistration and the run manifest keep the original paths and commands. To check the final run against its manifest, check out the `phase42-final` tag, which holds the exact code that produced it.
 
-**Data.** The 260 KB price snapshot stays in git on purpose: every runner verifies its checksum, so a fresh clone reproduces all results without extra downloads. Large prediction dumps are not tracked.
+**Data.** The 260 KB price snapshot stays in git on purpose: every runner verifies its checksum, so a fresh clone reproduces all results without extra downloads. Large prediction dumps are not tracked; `results/phase2_oos_predictions.parquet` can be rebuilt with `python -m src.models --phase 2`.
 
 ## Install and reproduce
 

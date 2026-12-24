@@ -83,4 +83,4 @@ For the optional architecture sensitivity, run fit with --method equal or with -
 python -B -m experiments.phase41.verify ../phase41_results
 ```
 
-This compares all 32 original performance summaries and all 12 paired tests against the committed raw and inference tables. It reports how many original drawdowns change when initial equity is included. If your build sums constant scores in a different order, exposure.csv flags the affected reconstructions. The original and guarded Sharpes can still be compared using the saved return stream.
+It needs a full Phase 4.1 output folder, so it is run by hand rather than in CI. It compares all 32 original performance summaries and all 12 paired tests against the committed raw and inference tables. It reports how many original drawdowns change when initial equity is included. If your build sums constant scores in a different order, exposure.csv flags the affected reconstructions. The original and guarded Sharpes can still be compared using the saved return stream.
