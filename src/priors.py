@@ -1,6 +1,7 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -189,6 +190,46 @@ def load_prior_vector(
     return apply_prior_mode(vec, mode=mode, seed=seed)
 
 
+def text_sha256(path: str | Path) -> str:
+    """SHA-256 with CRLF normalized to LF."""
+    data = Path(path).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def metadata_path(prior_path: str | Path) -> Path:
+    path = Path(prior_path)
+    return path.with_name(f"{path.stem}.meta.json")
+
+
+def write_prior_metadata(
+    prior_path: str | Path,
+    prompt_path: str | Path,
+    model_id: str,
+    temperature: float | None,
+    generated_at_utc: str | None,
+    n_samples: int = 1,
+    notes: str = "",
+    **extra,
+) -> Path:
+    prior_path, prompt_path = Path(prior_path), Path(prompt_path)
+    record = {
+        "prior_file": prior_path.name,
+        "prior_sha256": text_sha256(prior_path),
+        "prompt_file": prompt_path.name,
+        "prompt_sha256": text_sha256(prompt_path),
+        "hash_normalization": "SHA-256 after converting CRLF to LF",
+        "model_id": model_id,
+        "temperature": temperature,
+        "generated_at_utc": generated_at_utc,
+        "n_samples": n_samples,
+        **extra,
+        "notes": notes,
+    }
+    out = metadata_path(prior_path)
+    out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
 def _strip_json_fences(text: str) -> str:
     stripped = text.strip()
     if stripped.startswith("```"):
@@ -246,16 +287,22 @@ def generate_prior_via_api(
 
     out_path = Path(priors_dir) / f"{task_name}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    generated_at = datetime.now(timezone.utc).isoformat()
     record = {
         "task": task_name,
         "provider": provider,
         "model": model,
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "timestamp_utc": generated_at,
         "prompt": prompt,
         "scores": cleaned,
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(record, f, indent=2)
+    prompt_path = out_path.with_name(f"prompt_{task_name}.txt")
+    prompt_path.write_text(prompt, encoding="utf-8")
+    write_prior_metadata(out_path, prompt_path, model_id=model, temperature=0.0,
+                         generated_at_utc=generated_at, n_samples=1, provider=provider,
+                         raw_response=raw)
     return out_path
 
 

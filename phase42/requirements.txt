@@ -1,3 +1,0 @@
--r ../phase41/requirements.txt
-exchange-calendars==4.13.2
-lightgbm==4.6.0

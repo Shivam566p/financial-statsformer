@@ -12,14 +12,13 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from phase41.data import digest, inputs, panel, prior
-from phase41.models import prepare
-from phase41.portfolio import targets, realized, ic
+from experiments.phase41.data import digest, inputs, panel, prior
+from experiments.phase41.models import prepare
+from experiments.phase41.portfolio import targets, realized, ic
 from .models import (PLANTED_PRIOR, PLANTED_SEED, RIDGE_GRID, SCREEN_SIZE, block_inverted,
                      block_shuffled, coefficient_metrics, coordinates, divisor, planted_feature,
                      screened, shared_columns, stacked, with_redundancy)
 
-# Positive-control correlations between the planted feature and the target, in percent.
 PLANTED_STRENGTHS = (3, 10)
 
 FEATURE_SETS = ("core_9", "high_dim_51")
@@ -48,7 +47,6 @@ def jobs(shuffles, fast, lightgbm):
         yield "high_dim_51", "screen", "ridge", mode, -1, 63, 504
     for seed in range(shuffles):
         yield "high_dim_51", "screen", "ridge", "random", seed, 63, 504
-    # Positive control. The seed slot holds the planted correlation in percent.
     for strength in PLANTED_STRENGTHS:
         for mode in ("real", "uniform", "misled"):
             yield "high_dim_51", "planted", "ridge", mode, strength, 63, 504
@@ -58,7 +56,7 @@ def jobs(shuffles, fast, lightgbm):
 
 def lightgbm_fit(x, y, v, gap, feature_names):
     from lightgbm import LGBMRegressor
-    from phase41.models import splits
+    from experiments.phase41.models import splits
 
     def learner(leaves, estimators):
         return LGBMRegressor(objective="regression", n_estimators=estimators,
@@ -102,8 +100,6 @@ def job(args):
         cfg, px = inputs(prices)
         dates, x, y, names, score_map = panel(cfg, px, features)
         if target_kind == "demeaned":
-            # Train and score against each date's cross-sectional deviation.
-            # Ranks, IC and realized P&L are unchanged by this shift.
             y = y - y.mean(axis=1, keepdims=True)
         elif target_kind != "raw":
             raise ValueError(f"Unknown target {target_kind}")
@@ -121,7 +117,6 @@ def job(args):
         elif experiment == "screen":
             scores = None
         elif mode == "shuffled":
-            # Permute within per-ETF and shared macro blocks separately.
             scores = block_shuffled(score_map, names, seed, shared_columns(x))
         elif mode == "inverted":
             scores = block_inverted(score_map, names, shared_columns(x))
@@ -146,9 +141,6 @@ def job(args):
                 indices = np.arange(x.shape[-1])
                 if experiment == "screen":
                     prepared, indices = screened(train, target, test, gap, mode, real, seed)
-                    # Fold-local feature identities can differ from the outer
-                    # selection. Ordinary Ridge gives each screened column the
-                    # same penalty in both inner tuning and the outer fit.
                     div = np.ones(len(indices))
                 else:
                     prepared = prepare(train, target, test, gap)
@@ -171,8 +163,6 @@ def job(args):
         frame = pd.DataFrame(prediction, index=dates[first:], columns=sorted(cfg["universe"]))
         daily = realized(targets(frame), px, cfg["horizon_days"], complete=True)
         if target_kind == "demeaned":
-            # Score the cross-sectional part only. A common daily level in the
-            # forecast never reaches the dollar-neutral portfolio.
             prediction = prediction - prediction.mean(axis=1, keepdims=True)
         metrics = pd.DataFrame(dict(daily_mse=np.mean((prediction-truth)**2, axis=1),
                                     rank_ic=ic(prediction, truth)), index=frame.index)
@@ -197,9 +187,9 @@ def run(args):
             print(name, flush=True)
     from .summarize import summarize
     summarize(args.out, schedule)
-    files = [*Path("phase42").glob("*.py"), *Path("phase41").glob("*.py"),
+    files = [*Path("experiments/phase42").glob("*.py"), *Path("experiments/phase41").glob("*.py"),
              Path("configs/experiment.yaml"), Path("src/features.py"), Path("src/priors.py"),
-             Path("phase42/requirements.txt"), *Path("data/priors_cache").glob("*.json")]
+             Path("pyproject.toml"), Path("requirements-lock.txt"), *Path("data/priors_cache").glob("*.json")]
     info = dict(prices=digest(args.prices), lightgbm_refit=lightgbm,
                 lightgbm_version=version("lightgbm") if lightgbm else None,
                 screening_penalty="uniform", shuffles=args.shuffles,

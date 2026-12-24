@@ -4,15 +4,10 @@ from time import perf_counter
 
 import numpy as np
 
-from phase41.models import FeaturePriorTS, meta, path, prepare, scale, splits
+from experiments.phase41.models import FeaturePriorTS, meta, path, prepare, scale, splits
 
-# Phase 4.1 Ridge grid topped out at 1e5. On ~7,500 pooled rows that still keeps
-# about 7% of the OLS coefficients, so Ridge could never approach the null
-# forecast that the Lasso grid reaches at 0.1. The top was chosen in 7-10 of
-# 27 core_9 folds. The wider grid adds four half-decade steps up to 1e7.
 PHASE41_RIDGE_GRID = np.logspace(5, -1, 13)
 RIDGE_GRID = np.logspace(7, -1, 17)
-# Keep the Phase 4.1 short-sample fallback values (Ridge 100, Lasso 1e-3).
 RIDGE_FALLBACK = 100.
 
 
@@ -23,11 +18,6 @@ def penalty_grid(family, ridge_grid=RIDGE_GRID):
 
 
 def tuned(family, prepared, div, ridge_grid=RIDGE_GRID):
-    """Phase 4.1 tuning with a configurable Ridge grid and boundary logging.
-
-    With ridge_grid=PHASE41_RIDGE_GRID this reproduces phase41.models.tuned.
-    grid_edge is +1 when the strongest penalty wins, -1 for the weakest, else 0.
-    """
     full, parts = prepared
     grid = penalty_grid(family, ridge_grid)
     ratios = [.1, .5, .9] if family == "elasticnet" else [1.]
@@ -56,22 +46,10 @@ def tuned(family, prepared, div, ridge_grid=RIDGE_GRID):
 
 
 def shared_columns(x):
-    """Features identical across every asset on every date (date-level macro inputs).
-
-    In a pooled linear model these shift all forecasts equally and cannot change
-    the cross-sectional ranking, so they form their own block for permutation.
-    """
     return np.ptp(x, axis=1).max(axis=0) == 0
 
 
 def block_shuffled(score_map, names, seed, shared):
-    """Permute prior scores within the per-asset block and within the shared block.
-
-    A full permutation mostly hands the many 0.0 macro scores to per-asset
-    features, which makes the null trivially easy to beat. Values follow the
-    stored score order and draw the per-asset block first, so a panel without
-    shared columns reproduces phase41.data.prior(..., "shuffled", seed) exactly.
-    """
     keys = list(score_map)
     shared_names = {n for n, s in zip(names, shared) if s}
     if set(keys) != set(names):
@@ -87,11 +65,6 @@ def block_shuffled(score_map, names, seed, shared):
 
 
 def block_inverted(score_map, names, shared):
-    """Reverse prior scores within the per-asset block and within the shared block.
-
-    Global inversion mainly moves the 0.0 macro scores onto per-asset features.
-    Without shared columns this equals phase41.data.prior(..., "inverted", -1).
-    """
     if set(score_map) != set(names):
         raise ValueError("Prior keys differ from feature names")
     vals = np.array([score_map[c] for c in names], dtype=float)
@@ -102,18 +75,11 @@ def block_inverted(score_map, names, shared):
     return vals
 
 
-# Positive control: a synthetic feature with a known, weak cross-sectional signal.
 PLANTED_PRIOR = {"real": .9, "misled": 0.}
 PLANTED_SEED = 2027
 
 
 def planted_feature(y, rho, seed=PLANTED_SEED):
-    """Noisy copy of the standardized cross-sectional target with correlation rho.
-
-    This deliberately uses each row's own future label. It is an oracle used only
-    to check that the pipeline can detect and exploit a known signal, and that a
-    correct prior helps relative to a uniform or misleading one.
-    """
     s = y - y.mean(axis=1, keepdims=True)
     s = s / s.std(axis=1, keepdims=True)
     noise = np.random.default_rng(seed).standard_normal(y.shape)
@@ -140,9 +106,6 @@ def coordinates(family, prepared, div, ridge_grid=RIDGE_GRID):
                             predict_seconds=perf_counter() - started)
 
 
-# Every screen keeps 8 features chosen from the per-asset block only. The 15
-# per-asset features are the only ones that can change the cross-sectional
-# ranking, and a budget of 15 would make every random screen identical.
 SCREEN_SIZE = 8
 
 

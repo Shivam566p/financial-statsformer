@@ -3,18 +3,20 @@
 Run this package from the Statsformer repository root after applying Phase 4.1. It reads the frozen price data at `data/prices.parquet` and the existing prior cache. Outputs go into a new directory.
 
 ```bash
-python -m pip install -r phase42/requirements.txt
-python -B -m unittest phase41.test_repairs phase42.test_experiments -v
-python -B -m phase42.run --out ../phase42_results_final --workers 6 --require-lightgbm --target demeaned
+python -m pip install -e ".[dev]"
+python -B -m unittest experiments.phase41.test_repairs experiments.phase42.test_experiments -v
+python -B -m experiments.phase42.run --out ../phase42_results_final --workers 6 --require-lightgbm --target demeaned
 ```
 
 The matched LightGBM fit uses the same outer dates and 504-session training windows, a ten-session label gap, and three purged inner MSE validation folds to choose tree size and count. Its forecasts go through the same portfolio and 5 bps cost code. Use `--require-lightgbm` to fail early if LightGBM is unavailable. Without the flag, the runner reports whether a fresh LightGBM fit was included. For controlled wall-clock comparisons, use `--workers 1`. All learners use one computational thread per job. Timing covers preparation, tuning, and final fitting, followed by a separate prediction time. Import time and any one-time LLM prior generation cost are outside these measurements.
+
+> **Layout note.** This package moved from `phase42/` to `experiments/phase42/` after the final run. `PREREGISTRATION.md` and the final run's manifest keep the original paths and commands (`python -B -m phase42.run`). To verify the final run against its manifest, check out the `phase42-final` tag, which holds the exact code that produced it.
 
 ## Control revisions after the first complete run
 
 The run in `phase42_results_20261224_134933` used the two earlier controls below. Rerun into a new directory to get the revised results.
 
-- **Block-restricted shuffles.** The 36 shared macro features in `high_dim_51` are the same for every ETF on each date, and the cached prior scores all of them at 0.0. A full permutation therefore gave most per-ETF features a 0.0 score, which made the null easy to beat. Shuffled priors now permute within the per-ETF block and within the shared block separately (`phase42.models.block_shuffled`). Shared columns are found from the data (`shared_columns`), not from their names. For `core_9`, which has no shared columns, the shuffles match the Phase 4.1 shuffles exactly.
+- **Block-restricted shuffles.** The 36 shared macro features in `high_dim_51` are the same for every ETF on each date, and the cached prior scores all of them at 0.0. A full permutation therefore gave most per-ETF features a 0.0 score, which made the null easy to beat. Shuffled priors now permute within the per-ETF block and within the shared block separately (`experiments.phase42.models.block_shuffled`). Shared columns are found from the data (`shared_columns`), not from their names. For `core_9`, which has no shared columns, the shuffles match the Phase 4.1 shuffles exactly.
 - **Wider Ridge grid.** The Phase 4.1 grid stopped at α = 1e5, and that top value won in 7–10 of 27 `core_9` folds. Every Ridge fit in Phase 4.2 now uses `logspace(7, -1, 17)`: fixed, baseline, stack candidates, screens and the forward protocol. The Lasso and ElasticNet grids and the short-sample fallbacks are unchanged. Fold logs record `grid_edge` (+1 strongest penalty, −1 weakest), and `summary.csv` reports `upper_edge_folds` and `lower_edge_folds`. A Ridge fit at α = 1e7 is close to the null forecast in size, but its ranking approaches the direction given by each feature's correlation with returns, so widening the grid further would not change positions.
 - Phase 4.1 code is unchanged, so its fit manifests still verify. Phase 4.2 keeps its own copy of `tuned` instead. Any earlier forward freeze manifest no longer matches and must be recreated.
 
@@ -42,8 +44,8 @@ The shorter refit cadence makes coefficients update sooner. It leaves the semant
 ## Prospective protocol
 
 ```bash
-python -B -m phase42.forward --freeze --manifest ../Phase42_Calendar_Freeze.json
-python -B -m phase42.forward --manifest ../Phase42_Calendar_Freeze.json --extended-prices data/prices_extended.parquet --through YYYY-MM-DD --out ../phase42_forward
+python -B -m experiments.phase42.forward --freeze --manifest ../Phase42_Calendar_Freeze.json
+python -B -m experiments.phase42.forward --manifest ../Phase42_Calendar_Freeze.json --extended-prices data/prices_extended.parquet --through YYYY-MM-DD --out ../phase42_forward
 ```
 
 Publish or otherwise independently timestamp the manifest before the evaluation data arrive. The manifest records the UTC freeze date, verifies the code, config, prior and prompt hashes, and fixes a real-versus-uniform Ridge comparison at temperature 1. It records that historical prior generation is unverified. Evaluation starts strictly after the freeze date, requires an exact prefix match to the frozen price history, and only scores settled five-session targets. Forward training incorporates newly available history through the same embargo. The forward runner checks that every row after the frozen reference follows the New York Stock Exchange (XNYS) calendar. It rejects missing sessions, holidays in the price rows, and prices past the declared coverage date. Replace `YYYY-MM-DD` with the last completed trading session you expect the file to cover. Omitting `--through` checks continuity through the last supplied row. The manifest records the exchange calendar package version. Create a new freeze after installing the calendar fix, since the original Phase 4.2 manifest refers to the prior code. Publish or independently timestamp the new manifest before collecting its evaluation data.

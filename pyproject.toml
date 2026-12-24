@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "financial-statsformer"
+version = "0.4.2"
+description = "Stress test of Statsformer-style LLM feature priors on non-stationary ETF return forecasting"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy>=2.3",
+    "pandas>=2.2,<3",
+    "pyarrow>=25",
+    "PyYAML>=6.0",
+    "scipy>=1.17",
+    "scikit-learn>=1.8",
+    "threadpoolctl>=3.6",
+    "lightgbm>=4.6",
+    "exchange-calendars>=4.13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+data = ["yfinance>=1.9"]
+figures = ["matplotlib>=3.9"]
+llm = ["openai>=1.0", "python-dotenv>=1.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "experiments*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests", "experiments/phase41", "experiments/phase42"]
+python_files = ["test_*.py"]
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

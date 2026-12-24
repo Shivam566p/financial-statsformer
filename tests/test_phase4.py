@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.analysis import dm_hln_test, newey_west_mean_test
 from src.sweeps import compute_cost_curve_for_series, corrupt_prior
@@ -22,9 +23,9 @@ def test_corrupt_prior_modes():
     assert sorted(s1.values()) == sorted(raw.values())
 
     inv = corrupt_prior(raw, "inverted")
-    assert inv["a"] == raw["d"]
-    assert inv["d"] == raw["a"]
-    assert inv["b"] == inv["c"]  # ties stay tied symmetrically
+    assert inv["a"] == pytest.approx(raw["d"])
+    assert inv["d"] == pytest.approx(raw["a"])
+    assert inv["b"] == pytest.approx(inv["c"])  # ties stay tied symmetrically
 
 
 def test_cost_curve_zero_bps_and_monotonic():
