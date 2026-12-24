@@ -70,6 +70,21 @@ def regime_contrast(label, a, b, options):
                    interaction_lo_bps=lo*1e4, interaction_hi_bps=hi*1e4)
 
 
+def permutation_row(fs, learner, candidate, null):
+    """One-sided Monte Carlo p-values for a candidate against a list of null runs."""
+    real_sharpe, real_mse = sharpe(candidate[0].net), candidate[1].daily_mse.mean()
+    null_sharpe = np.array([sharpe(daily.net) for daily, _ in null])
+    null_mse = np.array([loss.daily_mse.mean() for _, loss in null])
+    valid = np.isfinite(null_sharpe)
+    return dict(feature_set=fs, learner=learner, shuffles=len(null),
+                real_mse=real_mse, shuffled_mean_mse=null_mse.mean(),
+                real_sharpe=real_sharpe, shuffled_mean_sharpe=np.nanmean(null_sharpe),
+                p_mse=(1+(null_mse <= real_mse).sum())/(1+len(null)),
+                valid_sharpe_shuffles=valid.sum(),
+                p_sharpe=(1+(null_sharpe[valid] >= real_sharpe).sum())/(1+valid.sum())
+                if np.isfinite(real_sharpe) and valid.any() else np.nan)
+
+
 def summarize(out, schedule):
     options = yaml.safe_load(Path("configs/experiment.yaml").read_text())["phase4"]
     data, overview, all_folds = {}, [], []
@@ -130,18 +145,12 @@ def summarize(out, schedule):
             for mode in ("uniform", "inverted"):
                 compare(f"{fs}: fixed {family} real vs {mode}", a, fixed(mode))
             null = [values for key, values in data.items() if key[:4] == (fs, "fixed", family, "shuffled")]
-            real_sharpe, real_mse = sharpe(data[a][0].net), data[a][1].daily_mse.mean()
-            null_sharpe = np.array([sharpe(daily.net) for daily, _ in null])
-            null_mse = np.array([loss.daily_mse.mean() for _, loss in null])
-            valid = np.isfinite(null_sharpe)
-            permutations.append(dict(feature_set=fs, learner=family, shuffles=len(null),
-                real_mse=real_mse, shuffled_mean_mse=null_mse.mean(),
-                real_sharpe=real_sharpe, shuffled_mean_sharpe=np.nanmean(null_sharpe),
-                p_mse=(1+(null_mse <= real_mse).sum())/(1+len(null)),
-                valid_sharpe_shuffles=valid.sum(),
-                p_sharpe=(1+(null_sharpe[valid] >= real_sharpe).sum())/(1+valid.sum())
-                if np.isfinite(real_sharpe) and valid.any() else np.nan))
+            permutations.append(permutation_row(fs, family, data[a], null))
             if fs == "high_dim_51" and family == "ridge":
+                llm = (fs, "screen", "ridge", "llm", -1, 63, 504)
+                screens = [values for key, values in data.items() if key[:4] == (fs, "screen", "ridge", "random")]
+                if llm in data and screens:
+                    permutations.append(permutation_row(fs, "screen_llm_vs_random", data[llm], screens))
                 for window in (63, 126, 252):
                     compare(f"{fs}: fixed ridge real vs uniform, train {window}",
                             fixed("real", window), fixed("uniform", window))
@@ -163,6 +172,20 @@ def summarize(out, schedule):
                 redundancy.append(dict(feature_set=fs, real_mse_change=loss["real"].mean(),
                     uniform_mse_change=loss["uniform"].mean(), relative_mse_change=diff,
                     ci_lo=lo, ci_hi=hi, hac_p=p))
+
+    # Positive control: a planted feature with known correlation to the target.
+    for strength in sorted({spec[4] for spec in data if spec[1] == "planted"}):
+        def planted(family, mode):
+            return ("high_dim_51", "planted", family, mode, strength, 63, 504)
+
+        label = f"positive_control: rho {strength/100:.2f}"
+        for a, b, text in ((planted("ridge", "real"), planted("ridge", "uniform"), "fixed ridge real vs uniform"),
+                           (planted("ridge", "real"), planted("ridge", "misled"), "fixed ridge real vs misled"),
+                           (planted("stack", "real"), planted("stack", "uniform"), "stack real vs uniform"),
+                           (planted("ridge", "uniform"), ("high_dim_51", "fixed", "ridge", "uniform", -1, 63, 504),
+                            "fixed ridge uniform vs no planted feature")):
+            if a in data and b in data:
+                compare(f"{label} {text}", a, b)
 
     perms = pd.DataFrame(permutations)
     for field in ("p_mse", "p_sharpe"):

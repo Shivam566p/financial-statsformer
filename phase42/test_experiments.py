@@ -16,9 +16,9 @@ from phase41.data import prior
 from phase41.models import prepare, predict, tuned
 from src.features import build_features
 from .forward import nyse_sessions, verify_extension, verify_trading_sessions
-from .models import (PHASE41_RIDGE_GRID, RIDGE_GRID, block_shuffled, coefficient_metrics,
-                     coordinates, divisor, screened, selected_features, shared_columns,
-                     stacked, with_redundancy)
+from .models import (PHASE41_RIDGE_GRID, RIDGE_GRID, SCREEN_SIZE, block_inverted, block_shuffled,
+                     coefficient_metrics, coordinates, divisor, planted_feature, screened,
+                     selected_features, shared_columns, stacked, with_redundancy)
 from .models import tuned as wide_tuned
 from .run import job, jobs, lightgbm_fit
 from .summarize import comparison, regime_contrast
@@ -228,7 +228,7 @@ class FollowupTests(unittest.TestCase):
                 job((Path(scratch), Path("unused.parquet"), spec))
             self.assertEqual(fit_model.call_count, 3)
             for call in fit_model.call_args_list:
-                np.testing.assert_array_equal(call.args[2], np.ones(15))
+                np.testing.assert_array_equal(call.args[2], np.ones(SCREEN_SIZE))
 
     def test_pairing_rejects_missing_dates_and_regimes_keep_event_dates(self):
         dates = pd.date_range("2025-01-01", periods=150)
@@ -243,11 +243,87 @@ class FollowupTests(unittest.TestCase):
         self.assertEqual(row["days"], 11)
         self.assertAlmostEqual(row["excess_vs_calm_bps"], 10.)
 
+    def test_block_inversion_stays_within_blocks_and_matches_phase41(self):
+        names = [f"etf_{i}" for i in range(15)] + [f"mkt_{i}" for i in range(36)]
+        values = np.r_[np.linspace(.25, .62, 14), 0., np.zeros(36)]
+        shared = np.r_[np.zeros(15, bool), np.ones(36, bool)]
+        inverted = block_inverted(dict(zip(names, values)), names, shared)
+        np.testing.assert_allclose(inverted[:15], values[:15].min() + values[:15].max() - values[:15])
+        np.testing.assert_array_equal(inverted[15:], 0.)
+        core = [f"f{i}" for i in range(9)]
+        score_map = dict(zip(core[::-1], np.linspace(.3, .6, 9)))
+        np.testing.assert_allclose(block_inverted(score_map, core, np.zeros(9, bool)),
+                                   prior(score_map, core, "inverted", -1))
+
+    def test_screens_draw_only_from_per_asset_features(self):
+        rng = np.random.default_rng(3)
+        per_asset = rng.normal(size=(60, 4, 10))
+        macro = np.repeat(rng.normal(size=(60, 1, 5)), 4, axis=1)
+        x = np.concatenate([per_asset, macro], axis=-1)
+        y = rng.normal(size=(60, 4))
+        scores = np.r_[np.zeros(10), np.ones(5)]
+        for rule, seed in (("random", 0), ("random", 7), ("correlation", -1), ("llm", -1)):
+            chosen = selected_features(x, y, rule, scores, seed, SCREEN_SIZE)
+            self.assertEqual(len(chosen), SCREEN_SIZE)
+            self.assertTrue((chosen < 10).all())
+        self.assertFalse(np.array_equal(selected_features(x, y, "random", scores, 0, SCREEN_SIZE),
+                                        selected_features(x, y, "random", scores, 1, SCREEN_SIZE)))
+        with self.assertRaisesRegex(ValueError, "budget"):
+            selected_features(x, y, "random", scores, 0, 11)
+
+    def test_planted_feature_has_requested_correlation(self):
+        rng = np.random.default_rng(8)
+        y = rng.normal(size=(4000, 15))
+        z = planted_feature(y, .10)
+        s = y - y.mean(axis=1, keepdims=True)
+        corr = np.corrcoef(z.ravel(), (s / s.std(axis=1, keepdims=True)).ravel())[0, 1]
+        self.assertAlmostEqual(corr, .10, delta=.01)
+        np.testing.assert_array_equal(z, planted_feature(y, .10))
+        np.testing.assert_allclose(planted_feature(y + 5, .10), z, atol=1e-12)
+
+    def test_demeaned_target_and_planted_job(self):
+        rng = np.random.default_rng(42)
+        dates = pd.date_range("2024-01-02", periods=130, freq="B", name="date")
+        tickers = ["A", "B", "C"]
+        names = [f"f{i}" for i in range(20)]
+        panel = rng.normal(size=(125, 3, 20))
+        truth = .02*panel[..., 0] + rng.normal(0, .001, size=(125, 3)) + .5
+        prices = pd.DataFrame(100*np.cumprod(1+rng.normal(0, .01, size=(130, 3)), axis=0),
+                              index=dates, columns=tickers).assign(**{"^IRX": 4.})
+        cfg = dict(self.cfg, universe=tickers, default_train_window=100)
+        synthetic = (dates[:125], panel, truth, names, dict(zip(names, self.prior)))
+        with TemporaryDirectory(dir=".") as scratch, patch(
+                "phase42.run.inputs", return_value=(cfg, prices)), patch(
+                "phase42.run.panel", return_value=synthetic):
+            out = {}
+            for target in ("raw", "demeaned"):
+                spec = ("high_dim_51", "planted", "ridge", "real", 10, 63, 100)
+                root = Path(scratch)/target
+                (root/"_".join(map(str, spec))).mkdir(parents=True)
+                job((root, Path("unused.parquet"), spec, target))
+                run_dir = root/"_".join(map(str, spec))
+                out[target] = [pd.read_csv(run_dir/f"{item}.csv", index_col=0)
+                               for item in ("loss", "forecast", "daily")]
+                folds = pd.read_csv(run_dir/"folds.csv")
+                self.assertIn("planted_signal", folds.selected_features.iloc[0])
+            loss, forecast, daily = out["demeaned"]
+            centered = forecast.to_numpy() - forecast.to_numpy().mean(axis=1, keepdims=True)
+            demeaned_truth = truth[-len(forecast):] - truth[-len(forecast):].mean(axis=1, keepdims=True)
+            np.testing.assert_allclose(loss.daily_mse, np.mean((centered - demeaned_truth)**2, axis=1))
+            # Rank IC does not depend on the daily level of the target.
+            from phase41.portfolio import ic
+            np.testing.assert_allclose(loss.rank_ic, ic(forecast, truth[-len(forecast):]), equal_nan=True)
+            self.assertEqual(len(daily), len(out["raw"][2]))
+            with self.assertRaisesRegex(ValueError, "Unknown target"):
+                job((Path(scratch), Path("unused.parquet"), spec, "levels"))
+
     def test_registry_unique_and_matched(self):
         schedule = list(jobs(49, True, False))
         self.assertEqual(len(schedule), len(set(schedule)))
         self.assertEqual(sum(spec[3] == "shuffled" for spec in schedule), 4*49)
         self.assertEqual(sum(spec[5] == 21 for spec in schedule), 4)
+        self.assertEqual(sum(spec[3] == "random" for spec in schedule), 49)
+        self.assertEqual(sum(spec[1] == "planted" for spec in schedule), 10)
 
 
 if __name__ == "__main__":
