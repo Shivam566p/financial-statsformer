@@ -7,8 +7,8 @@ import pandas as pd
 from scipy.stats import false_discovery_control
 import yaml
 
-from phase41.analysis import blocks, hac, resample
-from phase41.portfolio import sharpe
+from experiments.phase41.analysis import blocks, hac, resample
+from experiments.phase41.portfolio import sharpe
 
 
 def read_frame(path):
@@ -71,7 +71,7 @@ def regime_contrast(label, a, b, options):
 
 
 def permutation_row(fs, learner, candidate, null):
-    """One-sided Monte Carlo p-values for a candidate against a list of null runs."""
+    """One-sided permutation p-values vs a list of null runs."""
     real_sharpe, real_mse = sharpe(candidate[0].net), candidate[1].daily_mse.mean()
     null_sharpe = np.array([sharpe(daily.net) for daily, _ in null])
     null_mse = np.array([loss.daily_mse.mean() for _, loss in null])
@@ -173,7 +173,7 @@ def summarize(out, schedule):
                     uniform_mse_change=loss["uniform"].mean(), relative_mse_change=diff,
                     ci_lo=lo, ci_hi=hi, hac_p=p))
 
-    # Positive control: a planted feature with known correlation to the target.
+    # positive control
     for strength in sorted({spec[4] for spec in data if spec[1] == "planted"}):
         def planted(family, mode):
             return ("high_dim_51", "planted", family, mode, strength, 63, 504)

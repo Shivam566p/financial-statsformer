@@ -1,6 +1,5 @@
 from pathlib import Path
 import pandas as pd
-import yfinance as yf
 import yaml
 
 
@@ -16,6 +15,9 @@ def fetch_market_data(cfg: dict, cache_path: str = "data/prices.parquet") -> pd.
         cached = pd.read_parquet(cache)
         if not cached.empty and set(tickers).issubset(cached.columns):
             return cached
+
+    # lazy import so tests don't need yfinance
+    import yfinance as yf
 
     raw = yf.download(
         tickers,

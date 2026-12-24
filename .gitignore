@@ -11,10 +11,18 @@ __pycache__/
 # (keeps data/priors_cache/ and results/*.csv tracked)
 data/*.parquet
 results/*.parquet
-# Frozen price snapshot is checksum-verified by the runners and must stay tracked
+# keep the frozen price snapshot
 !data/prices.parquet
-# Archived output of the superseded original pipeline
-!results/phase2_oos_predictions.parquet
 
 # Phase 4 raw per-run artifacts (regenerable)
 results/phase4/artifacts/
+
+# Editor settings
+.vscode/
+
+# Scratch files
+repo_dump.txt
+
+# Packaging build output
+*.egg-info/
+build/

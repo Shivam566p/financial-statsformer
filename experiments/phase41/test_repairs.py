@@ -6,7 +6,7 @@ import pandas as pd
 from sklearn.linear_model import Ridge,ElasticNet
 from sklearn.exceptions import ConvergenceWarning
 from .portfolio import targets,drawdown,ic,realized
-from .analysis import hac,blocks,regimes,adjust,average,contrast
+from .analysis import hac,blocks,regimes,adjust,average
 from .models import splits,scale,path,meta,prepare,tuned
 from .run import inventory
 
@@ -93,7 +93,7 @@ class Repairs(unittest.TestCase):
         target=Ridge(alpha=.03,fit_intercept=False).fit(A/div,b).predict(A[:5]/div)
         np.testing.assert_allclose(r[:,0],target,atol=1e-10)
         for ratio in [.1,.5,.9,1.]:
-            with patch("phase41.models.enet_path",side_effect=ConvergenceWarning()):
+            with patch("experiments.phase41.models.enet_path",side_effect=ConvergenceWarning()):
                 p=path("lasso",sample,div,alpha,ratio)
             target=ElasticNet(alpha=.03,l1_ratio=ratio,tol=1e-11,fit_intercept=False).fit(A/div,b).predict(A[:5]/div)
             np.testing.assert_allclose(p[:,0],target,atol=1e-8)
@@ -107,7 +107,7 @@ class Repairs(unittest.TestCase):
         np.testing.assert_allclose(w,meta(Z*1000,y*1000)[0],atol=1e-6)
         self.assertEqual(meta(Z*0,y)[1]["status"],"degenerate")
         self.assertEqual(meta(Z,y,method="equal")[1]["status"],"equal")
-        with patch("phase41.models.minimize") as solver:
+        with patch("experiments.phase41.models.minimize") as solver:
             solver.return_value.success=False
             self.assertEqual(meta(Z,y)[1]["status"],"fallback_best")
 

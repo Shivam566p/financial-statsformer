@@ -47,7 +47,7 @@ def fit(root,prices,workers,method="simplex",strength=0.0):
     cfg,px=inputs(prices)
     root.mkdir(parents=True,exist_ok=False)
     files=[Path("configs/experiment.yaml"),*Path("data/priors_cache").glob("*.json"),
-           *Path("data/priors_cache").glob("prompt*.txt"),*Path("phase41").glob("*.py"),
+           *Path("data/priors_cache").glob("prompt*.txt"),*Path("experiments/phase41").glob("*.py"),
            Path("src/features.py"),Path("src/priors.py")]
     info=dict(prices=PRICE_HASH,files={str(f.as_posix()):digest(f) for f in files},
               method=method,strength=strength,python=platform.python_version(),numpy=np.__version__,

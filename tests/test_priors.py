@@ -126,3 +126,37 @@ def test_statsformer_fit_predict_smoke():
     weights = np.array(list(model.meta_weights_.values()))
     assert np.all(weights >= -1e-12)
     assert np.isclose(weights.sum(), 1.0, atol=1e-6)
+
+@pytest.mark.parametrize("task_name", ["core_9", "high_dim_51"])
+def test_prior_metadata_hashes_match_files_on_disk(task_name: str):
+    import json
+    from pathlib import Path
+
+    from src.priors import metadata_path, text_sha256
+
+    cache = Path("data/priors_cache")
+    meta = json.loads(metadata_path(cache / f"{task_name}.json").read_text(encoding="utf-8"))
+    assert meta["prior_file"] == f"{task_name}.json"
+    assert meta["prompt_file"] == f"prompt_{task_name}.txt"
+    assert meta["prompt_sha256"] == text_sha256(cache / meta["prompt_file"])
+    assert meta["prior_sha256"] == text_sha256(cache / meta["prior_file"])
+
+
+def test_metadata_hash_ignores_line_endings_and_writer_records_provenance(tmp_path):
+    import json
+
+    from src.priors import text_sha256, write_prior_metadata
+
+    unix, windows = tmp_path / "unix.txt", tmp_path / "windows.txt"
+    unix.write_bytes(b"line one\nline two\n")
+    windows.write_bytes(b"line one\r\nline two\r\n")
+    assert text_sha256(unix) == text_sha256(windows)
+
+    prior = tmp_path / "toy.json"
+    prior.write_text('{"scores": {"a": 0.5}}', encoding="utf-8")
+    out = write_prior_metadata(prior, unix, model_id="model-x", temperature=0.0,
+                               generated_at_utc="2026-01-01T00:00:00+00:00", n_samples=5)
+    assert out.name == "toy.meta.json"
+    meta = json.loads(out.read_text(encoding="utf-8"))
+    assert meta["prompt_sha256"] == text_sha256(unix)
+    assert (meta["model_id"], meta["n_samples"]) == ("model-x", 5)

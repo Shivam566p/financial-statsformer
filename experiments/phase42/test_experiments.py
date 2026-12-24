@@ -12,8 +12,8 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from phase41.data import prior
-from phase41.models import prepare, predict, tuned
+from experiments.phase41.data import prior
+from experiments.phase41.models import prepare, predict, tuned
 from src.features import build_features
 from .forward import nyse_sessions, verify_extension, verify_trading_sessions
 from .models import (PHASE41_RIDGE_GRID, RIDGE_GRID, SCREEN_SIZE, block_inverted, block_shuffled,
@@ -55,7 +55,6 @@ class FollowupTests(unittest.TestCase):
     def test_wide_ridge_grid_extends_phase41_and_keeps_other_grids(self):
         self.assertEqual(RIDGE_GRID.max(), 1e7)
         self.assertEqual(RIDGE_GRID.min(), .1)
-        # Every Phase 4.1 value is still on the grid; only stronger penalties are added.
         self.assertTrue(np.isin(np.round(np.log10(PHASE41_RIDGE_GRID), 9),
                                 np.round(np.log10(RIDGE_GRID), 9)).all())
         prepared = prepare(self.x, self.y, self.v, 10)
@@ -219,9 +218,9 @@ class FollowupTests(unittest.TestCase):
         cfg = dict(self.cfg, universe=tickers, default_train_window=100)
         synthetic = (dates[:125], panel, truth, names, dict(zip(names, self.prior)))
         with TemporaryDirectory(dir=".") as scratch, patch(
-                "phase42.run.inputs", return_value=(cfg, prices)), patch(
-                "phase42.run.panel", return_value=synthetic), patch(
-                "phase42.run.coordinates", wraps=coordinates) as fit_model:
+                "experiments.phase42.run.inputs", return_value=(cfg, prices)), patch(
+                "experiments.phase42.run.panel", return_value=synthetic), patch(
+                "experiments.phase42.run.coordinates", wraps=coordinates) as fit_model:
             for mode, seed in (("llm", -1), ("correlation", -1), ("random", 0)):
                 spec = ("high_dim_51", "screen", "ridge", mode, seed, 63, 100)
                 (Path(scratch)/"_".join(map(str, spec))).mkdir()
@@ -236,9 +235,9 @@ class FollowupTests(unittest.TestCase):
         a = pd.DataFrame({"net": rng.normal(0, .01, len(dates))}, index=dates)
         b = a.copy()
         b.loc["2025-01-11":"2025-01-21", "net"] += .001
-        l = pd.DataFrame({"daily_mse": np.repeat(.02, len(dates))}, index=dates)
+        loss = pd.DataFrame({"daily_mse": np.repeat(.02, len(dates))}, index=dates)
         with self.assertRaisesRegex(ValueError, "Calendar mismatch"):
-            comparison("test", (a, l), (b.iloc[1:], l), self.options)
+            comparison("test", (a, loss), (b.iloc[1:], loss), self.options)
         row = next(regime_contrast("test", b, a, self.options))
         self.assertEqual(row["days"], 11)
         self.assertAlmostEqual(row["excess_vs_calm_bps"], 10.)
@@ -293,8 +292,8 @@ class FollowupTests(unittest.TestCase):
         cfg = dict(self.cfg, universe=tickers, default_train_window=100)
         synthetic = (dates[:125], panel, truth, names, dict(zip(names, self.prior)))
         with TemporaryDirectory(dir=".") as scratch, patch(
-                "phase42.run.inputs", return_value=(cfg, prices)), patch(
-                "phase42.run.panel", return_value=synthetic):
+                "experiments.phase42.run.inputs", return_value=(cfg, prices)), patch(
+                "experiments.phase42.run.panel", return_value=synthetic):
             out = {}
             for target in ("raw", "demeaned"):
                 spec = ("high_dim_51", "planted", "ridge", "real", 10, 63, 100)
@@ -310,8 +309,7 @@ class FollowupTests(unittest.TestCase):
             centered = forecast.to_numpy() - forecast.to_numpy().mean(axis=1, keepdims=True)
             demeaned_truth = truth[-len(forecast):] - truth[-len(forecast):].mean(axis=1, keepdims=True)
             np.testing.assert_allclose(loss.daily_mse, np.mean((centered - demeaned_truth)**2, axis=1))
-            # Rank IC does not depend on the daily level of the target.
-            from phase41.portfolio import ic
+            from experiments.phase41.portfolio import ic
             np.testing.assert_allclose(loss.rank_ic, ic(forecast, truth[-len(forecast):]), equal_nan=True)
             self.assertEqual(len(daily), len(out["raw"][2]))
             with self.assertRaisesRegex(ValueError, "Unknown target"):

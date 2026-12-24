@@ -1,6 +1,6 @@
 # Phase 4.1 · Repaired ETF benchmark
 
-This is a separate, additive package for the financial-statsformer repository at 58485f9. The original runner and tables stay intact. All commands run in the repository root. The new entry points are `phase41.fit` for estimation and `phase41.run` for scoring. The old `scripts.run_benchmarks` still runs the original experiment.
+This is a separate, additive package for the financial-statsformer repository at 58485f9. The original runner and tables stay intact. All commands run in the repository root. The new entry points are `experiments.phase41.fit` for estimation and `experiments.phase41.run` for scoring. The old `scripts.run_benchmarks` still runs the original experiment.
 
 ## Install once
 
@@ -12,8 +12,8 @@ git apply --check .\phase41.patch
 git apply .\phase41.patch
 conda create -n statsformer41 python=3.12 pip
 conda activate statsformer41
-python -m pip install -r phase41/requirements.txt
-python -B -m unittest phase41.test_repairs -v
+python -m pip install -e ".[dev]"
+python -B -m unittest experiments.phase41.test_repairs -v
 ```
 
 The pinned environment matches the audit runtime. The original Python 3.11 lock was not used. The new runner reads the existing feature generator and prior class. It never downloads prices or retrains LightGBM. Its two unchanged LightGBM forecasts come from the supplied ZIP. Place that ZIP in the repository root for the examples. Keep the original parquet at data/prices.parquet. All commands reject reused output directories. Choose a new sibling path for each repetition.
@@ -21,7 +21,7 @@ The pinned environment matches the audit runtime. The original Python 3.11 lock 
 ## Isolate the accounting error
 
 ```powershell
-python -B -m phase41.run --artifacts phase4_artifacts.zip --out ../phase41_replay
+python -B -m experiments.phase41.run --artifacts phase4_artifacts.zip --out ../phase41_replay
 ```
 
 This scores 32 archived models. It validates keys and actual labels for each date and ETF against frozen prices. The archive must contain only the expected 90 CSVs. Windows backslashes and ordinary ZIP separators are both supported. No extraction is necessary.
@@ -29,8 +29,8 @@ This scores 32 archived models. It validates keys and actual labels for each dat
 ## Refit and evaluate everything
 
 ```powershell
-python -B -m phase41.fit --workers 2 --out ../phase41_fit
-python -B -m phase41.run --artifacts phase4_artifacts.zip --fit ../phase41_fit --out ../phase41_results
+python -B -m experiments.phase41.fit --workers 2 --out ../phase41_fit
+python -B -m experiments.phase41.run --artifacts phase4_artifacts.zip --fit ../phase41_fit --out ../phase41_results
 ```
 
 This computes 42 unique fits across windows and inserts the two archived LightGBM benchmarks during scoring. The repeated 504-day window reuses the main fit. The output directory contains a manifest of the local inputs and model files. The analysis verifies input and output fingerprints. Do not mix runs. The included results can be read without rerunning. To regenerate results on a different checkout, run fit and analysis there as a pair because line endings can change file fingerprints.
@@ -53,7 +53,7 @@ The entries below identify the old functions and the replacement to call. No edi
 
 | Original location | Problem and exact replacement |
 |---|---|
-| src/backtest.py 49–56, src/sweeps.py 200–212 | Inconsistent activity and tiny residuals normalized to a full position. Use phase41/portfolio.py flat, targets and ic. A flat decision adds no new tranche. Existing holdings roll off. |
+| src/backtest.py 49–56, src/sweeps.py 200–212 | Inconsistent activity and tiny residuals normalized to a full position. Use experiments/phase41/portfolio.py flat, targets and ic. A flat decision adds no new tranche. Existing holdings roll off. |
 | src/backtest.py 55–90, src/sweeps.py 238–284 | Opening and closing trades omitted, allocation ramps and holdings drift unmodeled, initial wealth absent from peak. Use portfolio.realized with complete=True and portfolio.drawdown. Use run.score's exact break-even calculation. |
 | src/sweeps.py 296–318 and 497–516 | P&L join dropped the first IC. Use portfolio.ic on the complete decision calendar and analysis.series on separately indexed realized returns. |
 | src/statsformer_ts.py 107–120 and 199–255, src/models.py 23–40 | Row splits, nonchronological baseline Ridge and validation data in the scaler. Use models.splits, scale, prepare and tuned. All boundaries use whole dates. Each validation block begins after ten withheld dates. Every alpha uses mean validation MSE. |
@@ -80,7 +80,7 @@ For the optional architecture sensitivity, run fit with --method equal or with -
 ## Check the original numbers
 
 ```powershell
-python -B -m phase41.verify ../phase41_results
+python -B -m experiments.phase41.verify ../phase41_results
 ```
 
 This compares all 32 original performance summaries and all 12 paired tests against the committed raw and inference tables. It reports how many original drawdowns change when initial equity is included. If your build sums constant scores in a different order, exposure.csv flags the affected reconstructions. The original and guarded Sharpes can still be compared using the saved return stream.

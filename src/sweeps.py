@@ -181,8 +181,11 @@ def run_statsformer_prior_wf(
             "test_start": pd.to_datetime(te["date"].min()).strftime("%Y-%m-%d"),
         }
         
+        # StatsformerTS keeps its weights in meta_weights_ (dict)
         weights_dict = getattr(model, "meta_weights_dict_", None)
-        if isinstance(weights_dict, dict):
+        if not isinstance(weights_dict, dict):
+            weights_dict = getattr(model, "meta_weights_", None)
+        if isinstance(weights_dict, dict) and weights_dict:
             for k, v in weights_dict.items():
                 rec[str(k)] = float(v)
         else:

@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from phase41.data import digest, inputs, panel, prior
-from phase41.models import prepare
-from phase41.portfolio import targets, realized, ic
+from experiments.phase41.data import digest, inputs, panel, prior
+from experiments.phase41.models import prepare
+from experiments.phase41.portfolio import targets, realized, ic
 from .models import coordinates, divisor
 from .summarize import comparison
 
@@ -25,8 +25,8 @@ PROTOCOL = dict(learner="ridge", temperature=1., train_days=504, refit_days=63,
 
 def protocol_files():
     return sorted({Path("configs/experiment.yaml"), Path("src/features.py"), Path("src/priors.py"),
-                   Path("phase42/requirements.txt"),
-                   *Path("phase41").glob("*.py"), *Path("phase42").glob("*.py"),
+                   Path("pyproject.toml"), Path("requirements-lock.txt"),
+                   *Path("experiments/phase41").glob("*.py"), *Path("experiments/phase42").glob("*.py"),
                    *Path("data/priors_cache").glob("*.json"), *Path("data/priors_cache").glob("prompt*.txt")})
 
 
@@ -63,7 +63,9 @@ def verify_trading_sessions(reference, extension, through=None, sessions=None):
         expected = pd.DatetimeIndex(load_sessions(start, end))
     if not actual.equals(expected):
         missing, unexpected = expected.difference(actual), actual.difference(expected)
-        fmt = lambda index: ", ".join(index[:5].strftime("%Y-%m-%d")) or "none"
+        def fmt(index):
+            return ", ".join(index[:5].strftime("%Y-%m-%d")) or "none"
+
         raise ValueError(f"NYSE trading calendar mismatch. Missing sessions "
                          f"({len(missing)}): {fmt(missing)}. Unexpected dates "
                          f"({len(unexpected)}): {fmt(unexpected)}.")

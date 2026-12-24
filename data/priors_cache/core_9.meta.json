@@ -1,0 +1,14 @@
+{
+  "prior_file": "core_9.json",
+  "prior_sha256": "a309f1e5b87fc341a958f1cfc4899a68c8fd02019896d437fda2820a9d96348a",
+  "prompt_file": "prompt_core_9.txt",
+  "prompt_sha256": "1ee3205cc96ce064df349230d53cfbb64085742124945dc116ecc8db123da057",
+  "hash_normalization": "SHA-256 after converting CRLF to LF",
+  "model_id": "6.3 Astra (unverified; from commit message)",
+  "temperature": null,
+  "generated_at_utc": null,
+  "n_samples": 1,
+  "first_committed_utc": "2026-12-23T12:25:53+00:00",
+  "first_commit": "af7c317",
+  "notes": "Retroactively documented on 2026-12-24. The cached file holds scores only; the generation time, sampling temperature and exact model string were not recorded. The model name comes from the message of commit af7c317 and is unverified. The scores were first committed after the last price date (2026-12-17), so historical tests that use them are retrospective. Rerun with n_samples >= 5 to log mean and standard deviation of each score."
+}

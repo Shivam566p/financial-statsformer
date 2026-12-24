@@ -1,0 +1,57 @@
+feature_set,model,bps,net_sharpe
+core_9,"Stack, LLM priors",0,0.2969687417292142
+core_9,"Stack, LLM priors",1,0.28011729107026584
+core_9,"Stack, LLM priors",2,0.2632641923714026
+core_9,"Stack, LLM priors",5,0.21269582094221282
+core_9,"Stack, LLM priors",10,0.1283898336462884
+core_9,"Stack, LLM priors",15,0.044060963787946175
+core_9,"Stack, LLM priors",25,-0.1246246203679652
+core_9,"Stack, uniform",0,0.40201180012548676
+core_9,"Stack, uniform",1,0.3839627666026566
+core_9,"Stack, uniform",2,0.3659119370426459
+core_9,"Stack, uniform",5,0.3117495323814577
+core_9,"Stack, uniform",10,0.22145097173049577
+core_9,"Stack, uniform",15,0.1311268945447501
+core_9,"Stack, uniform",25,-0.04955463474026431
+core_9,Ridge,0,0.19860840308703992
+core_9,Ridge,1,0.17108455909996959
+core_9,Ridge,2,0.1435594320782309
+core_9,Ridge,5,0.06097708257559408
+core_9,Ridge,10,-0.07667901359085567
+core_9,Ridge,15,-0.21435075289556058
+core_9,Ridge,25,-0.4897046010461343
+core_9,LightGBM,0,0.01967297451298377
+core_9,LightGBM,1,-0.009938391516908835
+core_9,LightGBM,2,-0.03955036379282585
+core_9,LightGBM,5,-0.12838917888104096
+core_9,LightGBM,10,-0.2764590952571454
+core_9,LightGBM,15,-0.4245275308321937
+core_9,LightGBM,25,-0.7206229847179586
+high_dim_51,"Stack, LLM priors",0,0.09400866461040806
+high_dim_51,"Stack, LLM priors",1,0.07781775258930455
+high_dim_51,"Stack, LLM priors",2,0.061627042095842785
+high_dim_51,"Stack, LLM priors",5,0.013056667254113188
+high_dim_51,"Stack, LLM priors",10,-0.06788481829075654
+high_dim_51,"Stack, LLM priors",15,-0.14880895474212896
+high_dim_51,"Stack, LLM priors",25,-0.3105778756542073
+high_dim_51,"Stack, uniform",0,0.10918711139792386
+high_dim_51,"Stack, uniform",1,0.09002276612669177
+high_dim_51,"Stack, uniform",2,0.0708580261503996
+high_dim_51,"Stack, uniform",5,0.013362171215408732
+high_dim_51,"Stack, uniform",10,-0.08246530373670952
+high_dim_51,"Stack, uniform",15,-0.17828614693506092
+high_dim_51,"Stack, uniform",25,-0.3698712916135899
+high_dim_51,Ridge,0,0.1261563167731897
+high_dim_51,Ridge,1,0.09923308136699881
+high_dim_51,Ridge,2,0.07230856450707249
+high_dim_51,Ridge,5,-0.008472062843760429
+high_dim_51,Ridge,10,-0.14312635701499185
+high_dim_51,Ridge,15,-0.2777989067098209
+high_dim_51,Ridge,25,-0.5471681052362962
+high_dim_51,LightGBM,0,-0.2415810654895954
+high_dim_51,LightGBM,1,-0.2663492307606155
+high_dim_51,LightGBM,2,-0.291118225347339
+high_dim_51,LightGBM,5,-0.36542960822288884
+high_dim_51,LightGBM,10,-0.48929311436641004
+high_dim_51,LightGBM,15,-0.6131643671843099
+high_dim_51,LightGBM,25,-0.8609012261480743

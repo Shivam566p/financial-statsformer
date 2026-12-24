@@ -1,5 +1,7 @@
 # Financial Statsformer
 
+[![CI](https://github.com/Shivam566p/financial-statsformer/actions/workflows/ci.yml/badge.svg)](https://github.com/Shivam566p/financial-statsformer/actions/workflows/ci.yml)
+
 A stress test of Statsformer-style LLM feature priors on non-stationary financial time series. Statsformer turns an LLM's judgment of feature relevance into per-feature penalties for Lasso and Ridge, stacks the resulting models, and keeps prior-free models as a safeguard. This project asks whether that helps when forecasting 5-day cross-sectional returns for 15 liquid ETFs, under purged walk-forward validation with realistic trading costs.
 
 ## Research questions
@@ -12,9 +14,9 @@ Supporting questions: performance after costs against Ridge, Elastic Net and Lig
 
 ## Results
 
-**Bottom line: the LLM feature priors gave no measurable benefit, and the test was able to detect one.** Neither preregistered hypothesis was supported. The positive control passed: when a prior really was informative, the same pipeline showed a large, significant gain. The null result therefore reflects the priors, not a lack of statistical power.
+**Short version:** the LLM feature priors did not help. Neither preregistered hypothesis was supported. The positive control passed: when a prior really was informative, the same pipeline showed a large, significant gain. So the null result is about the priors, not low power.
 
-The final run followed the analysis plan in [`phase42/PREREGISTRATION.md`](phase42/PREREGISTRATION.md). The plan was committed and pushed (`a5bc192`) before the run started. All 296 jobs completed, with code and input fingerprints recorded in the run manifest. Out-of-sample decisions run from May 2020 to December 2026, about 1,650 trading days.
+The final run followed the analysis plan in [`experiments/phase42/PREREGISTRATION.md`](experiments/phase42/PREREGISTRATION.md). The plan was committed and pushed (`a5bc192`) before the run started. All 296 jobs completed, with code and input fingerprints recorded in the run manifest ([`results/phase42_final/manifest.json`](results/phase42_final/manifest.json)). Out-of-sample decisions run from May 2020 to December 2026, about 1,650 trading days.
 
 ### Preregistered tests
 
@@ -25,6 +27,10 @@ The final run followed the analysis plan in [`phase42/PREREGISTRATION.md`](phase
 | **Positive control.** A planted feature with correlation 0.10 to the target | **Passed.** A correct prior beat a misleading one by ΔSharpe +0.64 (p < 0.001). The stack with a correct prior reached Sharpe 1.13, against 0.41 with uniform priors (p = 0.01). |
 
 At the weaker planted correlation of 0.03, no prior effect was detectable. That gives a rough lower bound on the size of prior benefit this design can see.
+
+![LLM priors compared with 49 block-shuffled priors](figures/prior_controls.png)
+
+![Positive control with a planted signal](figures/positive_control.png)
 
 ### Performance after costs
 
@@ -37,11 +43,17 @@ Net Sharpe after 5 bps, preregistered cross-sectional target:
 
 No Sharpe difference survives multiple-testing adjustment. With about 6.5 years of daily data, one Sharpe estimate has a standard error of roughly 0.39, so none of these values is distinguishable from zero either. The one robust model difference: with 51 features, the stack had lower forecast error than LightGBM (adjusted p = 0.014). Ridge and the uniform-prior stack also beat LightGBM, so this is a win for regularized linear models, not for the priors.
 
+![Net Sharpe by model](figures/model_comparison.png)
+
+![Net Sharpe across trading costs](figures/cost_sensitivity.png)
+
 ### Research questions
 
 1. **Non-stationary robustness: no.** The LLM ranking did no better than uniform, block-shuffled or block-inverted rankings for either feature set. The prior-free safeguard had no measurable effect: ΔSharpe +0.01 with 9 features. With 51 features, removing it scored higher (0.28 vs 0.01), but the difference was not significant.
 2. **Macro-shock adaptation: faster refitting hurts.** Refitting every 21 days instead of 63 lost about 5 bps a day more during event windows than in calm periods (9 features, LLM priors; 95% CI −9.1 to −1.1). The 2022 rate-hike year drives most of this. In exploratory tests, the stack beat Ridge during events by 5.2 bps a day (CI +0.5 to +10.4), but that came from the stacking, not the priors: LLM vs uniform priors during events was +0.5 bps a day (CI −0.9 to +1.9).
 3. **High-dimensional efficiency: no gain.** An 8-feature LLM screen scored Sharpe 0.03, against an average of 0.08 for 49 random 8-feature screens (permutation p = 0.66). Adding 15 near-duplicate features hurt LLM and uniform priors equally (p = 0.35). The LLM priors made the 51-feature stack sparser (about 14 vs 19 nonzero coefficients), but fitting took about 2.6× longer (0.32 vs 0.12 seconds per fold) with no accuracy gain.
+
+![Fixed Ridge across training windows](figures/window_sweep.png)
 
 ### Where any gains come from
 
@@ -67,24 +79,53 @@ The previous complete run used raw excess returns as the target instead of cross
 
 ## Repository layout
 
-| Path | Contents | Status |
-|---|---|---|
-| `phase42/` | Final experiments, summaries, preregistration and frozen forward-test protocol | **Current** |
-| `phase41/` | Repaired benchmark: date-based purged splits, training-only scaling, complete trading accounting | Current foundation |
-| `src/`, `scripts/` | Original pipeline. Feature construction (`src/features.py`) and prior handling (`src/priors.py`) are still used. | Superseded for evaluation |
-| `results/` | Outputs of the original pipeline | Superseded; see [`results/README.md`](results/README.md) |
-| `configs/` | Universe, dates, event windows and task descriptions | Current |
-| `data/` | Frozen price snapshot (checksum-verified) and cached LLM priors with prompts | Current |
-
-## Reproduce
-
-```bash
-python -m pip install -r phase42/requirements.txt
-python -B -m unittest phase41.test_repairs phase42.test_experiments -v
-python -B -m phase42.run --out ../phase42_results_final --workers 6 --require-lightgbm --target demeaned
+```text
+financial-statsformer/
+├── .github/workflows/ci.yml   ruff + pytest on every push to main and every pull request
+├── configs/                   universe, dates, event windows, LLM task descriptions
+├── data/
+│   ├── prices.parquet         frozen price snapshot (SHA-256 checked by every runner)
+│   └── priors_cache/          cached LLM priors, prompts and provenance sidecars (*.meta.json)
+├── experiments/
+│   ├── phase41/               repaired benchmark: purged date splits, training-only scaling, full trading accounting
+│   └── phase42/               final experiments, preregistration, forward-test protocol
+├── figures/                   README charts (scripts/make_figures.py)
+├── results/
+│   ├── phase42_final/         summary tables from the preregistered final run
+│   └── *.csv                  superseded outputs of the original pipeline
+├── scripts/                   original benchmark runner and the figure script
+├── src/                       features, priors and the original Phase 2-4 pipeline
+├── tests/                     offline unit tests (look-ahead, accounting, models, sweeps, priors)
+├── LICENSE
+├── pyproject.toml
+└── requirements-lock.txt      exact environment of the final run (Python 3.11)
 ```
 
-The runner verifies the price checksum, refuses to reuse an output folder, and writes a manifest of code and input fingerprints. See [`phase42/README.md`](phase42/README.md) for the design and [`phase41/README.md`](phase41/README.md) for the repairs to the original pipeline.
+`src/features.py` and `src/priors.py` feed the current experiments. The rest of `src/` and `scripts/run_benchmarks.py` are the original pipeline, kept for traceability; [`results/README.md`](results/README.md) lists its errors.
+
+**Verifying the final run.** `phase41/` and `phase42/` moved under `experiments/` after the final run. The preregistration and the run manifest keep the original paths and commands. To check the final run against its manifest, check out the `phase42-final` tag, which holds the exact code that produced it.
+
+**Data.** The 260 KB price snapshot stays in git on purpose: every runner verifies its checksum, so a fresh clone reproduces all results without extra downloads. Large prediction dumps are not tracked.
+
+## Install and reproduce
+
+Python 3.11 is required.
+
+```bash
+conda create -n statsformer python=3.11
+conda activate statsformer
+python -m pip install -e ".[dev]"            # or, for the exact final-run environment:
+# python -m pip install -r requirements-lock.txt && python -m pip install -e . --no-deps
+
+ruff check src tests experiments scripts
+pytest -q                                      # offline; about 10 seconds
+
+python -B -m experiments.phase42.run --out ../phase42_results_final --workers 6 --require-lightgbm --target demeaned
+python -m pip install -e ".[figures]"
+python -m scripts.make_figures --results ../phase42_results_final
+```
+
+The runner verifies the price checksum, refuses to reuse an output folder, and writes a manifest of code and input fingerprints. See [`experiments/phase42/README.md`](experiments/phase42/README.md) for the design and [`experiments/phase41/README.md`](experiments/phase41/README.md) for the repairs to the original pipeline.
 
 ## Design safeguards
 
@@ -96,7 +137,12 @@ The runner verifies the price checksum, refuses to reuse an output folder, and w
 
 ## Limitations
 
-- The LLM priors were generated after the test period, so historical tests are retrospective. `phase42/forward.py` freezes the protocol for a truly out-of-sample evaluation on future data.
+- The LLM priors were generated after the test period, so historical tests are retrospective. `experiments/phase42/forward.py` freezes the protocol for a truly out-of-sample evaluation on future data.
 - In the 51-feature set, 36 macro features take the same value for every ETF on a date, so they cannot change the cross-sectional ranking in a pooled linear model.
 - Event windows were chosen with hindsight, and only the 2022 window is long enough for inference.
 - No spread, market-impact or borrowing-cost model beyond the 5 bps charge.
+- The cached priors' generation time, sampling temperature and exact model string were not recorded; see the `*.meta.json` sidecars in `data/priors_cache/`.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE), which also credits the Statsformer design ([pilancilab/statsformer](https://github.com/pilancilab/statsformer), MIT) that `src/priors.py` and `src/statsformer_ts.py` adapt.
