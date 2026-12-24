@@ -64,14 +64,21 @@ def _fit_nonneg_meta(Z: np.ndarray, y: np.ndarray, mode: str = "nonneg_simplex")
         w, _ = nnls(Z, y)
         return w.astype(float)
 
+    
     if mode == "nonneg_simplex":
+        scale = float(np.std(Z))
+        if not np.isfinite(scale) or scale < 1e-12:
+            return np.full(n_models, 1.0 / n_models, dtype=float)
+        Zs = Z / scale
+        ys = y / scale
+
         def obj(w: np.ndarray) -> float:
-            res = Z @ w - y
+            res = Zs @ w - ys
             return float(np.mean(res * res))
 
         def jac(w: np.ndarray) -> np.ndarray:
-            res = Z @ w - y
-            return (2.0 / n_rows) * (Z.T @ res)
+            res = Zs @ w - ys
+            return (2.0 / n_rows) * (Zs.T @ res)
 
         w0 = np.full(n_models, 1.0 / n_models, dtype=float)
         bounds = [(0.0, 1.0)] * n_models
@@ -83,14 +90,12 @@ def _fit_nonneg_meta(Z: np.ndarray, y: np.ndarray, mode: str = "nonneg_simplex")
             jac=jac,
             bounds=bounds,
             constraints=constraints,
-            options={"ftol": 1e-10, "maxiter": 300},
+            options={"ftol": 1e-12, "maxiter": 500},
         )
         if res.success and np.all(np.isfinite(res.x)):
             w = np.clip(res.x, 0.0, None)
             if w.sum() > 0:
                 return w / w.sum()
-
-        # Fallback: best single member by OOF MSE
         mses = np.mean((Z - y[:, np.newaxis]) ** 2, axis=0)
         w = np.zeros(n_models, dtype=float)
         w[int(np.argmin(mses))] = 1.0
